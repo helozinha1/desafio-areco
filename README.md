@@ -1,42 +1,47 @@
 # Areco Studio — Copiloto Governado de Dicionário de Dados e Relatórios ERP
 
-Protótipo funcional construído em **React, JavaScript, Tailwind CSS (Vite)** e **lucide-react** demonstrando a modernização de uma plataforma de customização de ERP (inspirada no fluxo de Dicionário de Dados e Relatórios Avançados do Areco Manager) com um **Copiloto de IA seguro, auditável e sem acesso direto a SQL**.
+Protótipo funcional construído em **React, JavaScript, Tailwind CSS (Vite)** e **lucide-react** para o desafio de produto de Design Engineer: modernizar o fluxo de **Relatórios Avançados** de um ERP (inspirado no Areco Manager) com um **Assistente de IA seguro, auditável e sem acesso direto a SQL**.
+
+- **Vídeo de apresentação:** https://youtu.be/91RffXCVw4o
+- **Protótipo no ar (Vercel):** https://desafio-areco.vercel.app
+- **Documentação de Discovery:** [`DISCOVERY.md`](DISCOVERY.md)
 
 ---
 
 ## 1. O Problema
 
 Analistas de negócio que operam ERPs enfrentam dois obstáculos recorrentes ao adaptar relatórios:
-1. **Barreira técnica:** nomes crus de banco (`dt_LimiteEntrega`, `QtdSaldo`, `cd_HistFin`), múltiplas janelas de consulta e layout manual de bandas.
+1. **Barreira técnica e dependência de treinamento:** nomes crus de banco (`dt_LimiteEntrega`, `QtdSaldo`, `cd_HistFin`), 4 janelas separadas (propriedades, gerador SQL com 10 abas, editor manual de bandas e teste de impressão).
 2. **Risco operacional silencioso:** uma única consulta (`OID`) alimenta vários relatórios, cubos de BI e automações (*Locais dependentes*). Salvar por cima sem perceber quebra outros processos da empresa ou expõe campos restritos (como margem de lucro e custo unitário interno) a grupos sem permissão.
 
 ---
 
 ## 2. Arquitetura de Segurança Agêntica
 
-**Regra de ouro:** o agente de IA **não acessa o banco de dados diretamente** e **nunca escreve ou executa SQL livre**.
+**Regra de ouro:** a IA **não acessa o banco de dados diretamente** e **nunca escreve ou executa SQL livre**.
 
-Toda a inteligência reside em [`src/agente/motorAgente.js`](src/agente/motorAgente.js), onde o copiloto opera exclusivamente por meio de **4 funções permitidas** sobre metadados autorizados para o perfil logado:
+Toda a lógica está em [`src/agente/motorAgente.js`](src/agente/motorAgente.js), operando exclusivamente por meio de **4 funções permitidas** sobre o Dicionário autorizado para o perfil ativo:
 
-1. `buscar_campos(intencao, perfil)` — traduz termos de negócio em português para campos homologados do Dicionário de Dados e bloqueia imediatamente qualquer campo restrito não autorizado para o grupo do usuário.
-2. `propor_estrutura(rascunho, camposAutorizados, intencao)` — gera um diff estruturado de colunas, campos calculados (ex.: *Dias de Atraso*), filtros e ordenações em modo rascunho.
+1. `buscar_campos(intencao, perfil)` — traduz linguagem natural em português para campos homologados do Dicionário de Dados e bloqueia imediatamente qualquer campo restrito não autorizado para o grupo do usuário.
+2. `propor_estrutura(rascunho, camposAutorizados, intencao)` — gera um rascunho estruturado de colunas, campos calculados (ex.: *Dias de Atraso*), filtros combinados (situação, faixa de valor, dias de atraso, representante, linha de produto, cliente, saldo e margem) e ordenação.
 3. `checar_impacto(consultaOid)` — consulta o grafo de **Locais dependentes** vinculados à consulta (relatórios, cubos de BI e automações).
-4. `gerar_previa(estrutura, perfil)` — calcula a tabela de prévia e totalizadores em tempo real, aplicando filtragem de defesa em profundidade para nunca expor colunas restritas a perfis sem acesso.
+4. `gerar_previa(estrutura, perfil)` — calcula a tabela de prévia e totalizadores em tempo real, removendo campos restritos para perfis sem permissão.
 
-**Controle humano obrigatório:** a IA propõe apenas rascunhos destacados visualmente. A aprovação item-a-item, a decisão entre criar novo OID ou atualizar versão, a visibilidade por grupo e o **Desfazer (Rollback)** pertencem exclusivamente à pessoa.
+**Controle humano obrigatório:** a IA apenas propõe rascunhos destacados visualmente. O botão **Revisar e Gravar fica bloqueado** até que a pessoa aceite (`✓`) ou remova (`×`) cada sugestão da IA. Só a pessoa escolhe entre criar um novo OID ou atualizar a versão atual, define a visibilidade, imprime, apaga relatórios e aciona **Desfazer (Rollback)**.
 
 ---
 
-## 3. Design System e Estados Obrigatórios de UX
+## 3. Design System e Estados de UX
 
-- **Tokens semânticos** em [`src/index.css`](src/index.css): diferenciação clara entre superfícies (`--color-canvas`, `--color-rail`, `--color-panel`), autoridade humana (`--color-human-600` azul cobalto), propostas da IA (`--color-ai-600` verde-mineral), alertas de impacto (`--color-impact-*` âmbar), bloqueio de governança (`--color-blocked-*` carmesim) e fonte monoespaçada (`IBM Plex Mono`) para códigos `OID` e chaves do dicionário.
-- **Componentes reutilizáveis:** `Badge`, `StatusPill`, `AgentToolStep`, `DiffTag`, `AuditDrawer` e `ImpactModal`.
-- **5 Estados de UX demonstráveis ao vivo:**
-  1. **Empty State:** clique em **`+ Novo Relatório com IA`** ou no logo **Areco Studio** para iniciar um relatório do zero em linguagem natural sem SQL.
-  2. **Carregamento Progressivo:** ao enviar qualquer comando ao Copiloto, acompanhe passo a passo `buscar_campos()` → `propor_estrutura()` → `checar_impacto()` → `gerar_previa()`.
-  3. **Bloqueio de Governança / Permissão:** com o perfil **Analista Comercial**, clique no chip *"Incluir coluna de margem de lucro e custo unitário"* para ver o bloqueio explicativo com botão direto **Testar como Gestor Comercial**.
-  4. **Prevenção de Risco (Locais Dependentes):** no relatório `OID 30143` (*Carteira de Pedidos*), gere um rascunho e clique em **Revisar e Gravar** — o modal exibe os 3 locais dependentes e pré-seleciona **Salvar como Novo Relatório (Novo OID)**.
-  5. **Desfazer (Rollback):** após gravar qualquer alteração, clique em **Desfazer alteração** no banner verde de confirmação (ou no botão **Desfazer** do cabeçalho) para restaurar instantaneamente o estado anterior e registrar o evento na aba **Auditoria**.
+- **Tokens semânticos** em [`src/index.css`](src/index.css): diferenciação clara entre superfícies (`--color-canvas`, `--color-rail`, `--color-panel`), ações humanas (`--color-human-600`), sugestões da IA (`--color-ai-600`), alertas de impacto (`--color-impact-*`), bloqueio de permissão (`--color-blocked-*`), fonte `IBM Plex Mono` para códigos `OID` e folha nativa `@media print`.
+- **Componentes reutilizáveis:** `Selo`, `EtiquetaStatus`, `PassoFerramentaAgente`, `EtiquetaAlteracao`, `PainelAuditoria`, `ModalImpacto`, `ModalImpressao` e `ModalExcluirRelatorio`.
+- **Experiência completa demonstrável ao vivo:**
+  1. **Página de Início / Estado Vazio:** saudação automática pelo horário (*Bom dia / Boa tarde / Boa noite*) com campo direto para pedir um relatório em português ou abrir relatórios salvos.
+  2. **Carregamento Progressivo:** execução passo a passo das 4 funções no painel do Assistente.
+  3. **Bloqueio antes de aceitar:** trava explícita de gravação enquanto houver sugestões da IA sem aprovação humana.
+  4. **Bloqueio de Governança / Permissão:** com o perfil **Analista Comercial**, pedir margem ou custo exibe o bloqueio explicativo com botão direto **Testar como Gestor Comercial**.
+  5. **Prevenção de Risco + Versão para Impressão:** `Revisar e Gravar` destaca os 3 locais dependentes da consulta `00000030093`, pré-seleciona **Novo relatório (Novo OID)** e abre a **Versão para impressão / PDF** logo após gravar.
+  6. **Lixeira e Desfazer (Rollback):** exclusão de relatórios com confirmação segura e botão **Desfazer** tanto para gravações quanto para exclusões, tudo registrado na aba **Auditoria**.
 
 ---
 
@@ -51,16 +56,16 @@ npm install
 # 2. Iniciar servidor de desenvolvimento
 npm run dev
 
-# 3. Validar compilação TypeScript e build de produção
+# 3. Gerar build de produção
 npm run build
 ```
 
-### Roteiro sugerido de teste (2 minutos)
-1. **Fluxo feliz + Alerta de Impacto:** com `OID 30143` (*Carteira de Pedidos*) selecionado, clique no 1º chip (*"Adicionar coluna de dias de atraso e filtrar apenas pedidos com saldo pendente"*). Observe a execução das 4 ferramentas, revise os `DiffTag` na barra superior e clique em **Revisar e Gravar**. Note o alerta dos 3 locais dependentes e a pré-seleção de **Salvar como Novo Relatório (Novo OID)**.
-2. **Rollback instantâneo:** confirme a gravação e clique em **Desfazer alteração** no banner de confirmação. Abra a aba **Auditoria** para conferir a trilha completa.
-3. **Filtro + Ordenação:** clique no 2º chip (*"Mostrar apenas pedidos atrasados acima de R$ 10.000 ordenados pelo maior valor"*) e observe a prévia e os totalizadores atualizarem em tempo real.
-4. **Bloqueio de Permissão ao vivo:** com o perfil **Analista Comercial** ativo na barra esquerda, clique no 3º chip (*"Incluir coluna de margem de lucro e custo unitário"*). Veja o card de bloqueio de governança e clique em **Testar como Gestor Comercial** para validar a liberação imediata e o travamento automático de visibilidade para o grupo *Gestão*.
-5. **Estado Vazio (Novo Relatório):** clique em **+ Novo Relatório com IA** no topo da barra lateral.
+### Roteiro sugerido de teste
+1. **Página de Início e Filtros:** na tela inicial, abra **Carteira de Pedidos (`OID 30143`)** e teste o menu **`+ Filtro`** (filtros rápidos e filtro personalizado).
+2. **Assistente + Trava de Aprovação + Impacto:** clique em *"Adicionar coluna de dias de atraso e filtrar apenas pedidos com saldo pendente"*. Observe o bloqueio de **Revisar e Gravar**, clique em **Aceitar tudo** e depois em **Revisar e Gravar**. Note o alerta dos 3 locais dependentes e a pré-seleção de **Novo relatório (Novo OID)**.
+3. **Impressão e Rollback:** confirme a gravação, visualize a **Versão para impressão / PDF**, feche e clique em **Desfazer** na barra verde.
+4. **Permissão ao vivo:** como **Analista**, clique em *"Incluir coluna de margem de lucro e custo unitário"*, veja o bloqueio e clique em **Testar como Gestor Comercial**.
+5. **Lixeira e Auditoria:** apague um relatório pela lixeira na barra lateral, clique em **Desfazer** para restaurá-lo e confira todo o histórico na aba **Auditoria**.
 
 ---
 
@@ -76,8 +81,8 @@ src/
 │   │   ├── EtiquetaStatus.jsx     # Indicador Original vs. Rascunho não salvo
 │   │   ├── PassoFerramentaAgente.jsx
 │   │   └── Selo.jsx               # Selos semânticos e códigos OID monoespaçados
-│   ├── AreaRelatorio.jsx          # Workspace central, barra de filtros manuais/IA e prévia
-│   ├── BarraLateral.jsx           # Lista de relatórios com lixeira e seletor de perfil
+│   ├── AreaRelatorio.jsx          # Página inicial, barra de filtros manuais/IA e prévia
+│   ├── BarraLateral.jsx           # Navegação, lista de relatórios com lixeira e perfil
 │   ├── ModalExcluirRelatorio.jsx  # Confirmação segura para apagar relatórios
 │   ├── ModalImpacto.jsx           # Revisão, locais dependentes e visibilidade
 │   ├── ModalImpressao.jsx         # Versão corporativa para impressão / PDF
@@ -86,17 +91,28 @@ src/
 ├── dados/
 │   └── bancoSimulado.js           # Perfis, dicionário, filtros rápidos e 14 pedidos B2B
 ├── utilitarios/
-│   └── formatadores.js            # Formatação BRL (R$), dd/mm/aaaa e versionamento
+│   └── formatadores.js            # Saudação por horário, moeda BRL, data BR e versão
 ├── App.jsx                        # Orquestração de estados, bloqueio de gravação e rollback
 └── index.css                      # Design tokens semânticos e @media print
 ```
 
 ---
 
-## 6. Uso de IA no Desenvolvimento
+## 6. O que eu faria com mais tempo
 
-Este protótipo foi desenvolvido com apoio de assistente de IA (Antigravity / Gemini) seguindo práticas de engenharia assistida:
-- **Design System e Arquitetura:** definição de tokens semânticos, separação visual entre ações humanas (azul cobalto) e sugestões da IA (verde-mineral), e modelagem da engine determinística com 4 ferramentas isoladas.
-- **Implementação:** geração estruturada dos componentes React + TypeScript estrito (`strict: true`), dados realistas de pedidos B2B em português e tratamento dos 5 estados obrigatórios de UX.
-- **Revisão e Validação:** revisão de acessibilidade, estados de bloqueio de permissão (incluindo sanitização defensiva ao trocar de perfil), verificação de tipagem com `tsc -b`, build de produção com `vite build` e inspeção visual da interface em navegador real.
-- **Documentação:** estruturação colaborativa do [`DISCOVERY.md`](DISCOVERY.md) e deste `README.md`.
+- **Integração com back-end real e banco de metadados:** conectar as 4 ferramentas a um Dicionário de Dados real com políticas RBAC por grupo e usuário.
+- **Exportação em Excel e agendamento por e-mail:** trazer para a barra de impressão o envio recorrente e exportação em planilha presentes no fluxo original do ERP.
+- **Joins multi-módulo guiados:** permitir cruzar campos de Comercial, Estoque e Fiscal sem expor SQL cru ao usuário.
+- **Solicitação de acesso integrada:** quando um Analista tiver um campo restrito bloqueado, oferecer um botão *"Solicitar liberação ao Gestor"* com trilha na auditoria.
+
+---
+
+## 7. Uso de IA no Desenvolvimento e Onde Precisei Corrigir
+
+Utilizei assistente de IA (Antigravity / Gemini) como par de engenharia na estruturação inicial dos dados fictícios, componentes React e documentação. Durante os testes manuais no navegador, identifiquei vários pontos gerados pela IA que precisei corrigir e redirecionar:
+
+- **Excesso de texto e poluição visual:** a primeira versão gerada pela IA tinha cara de protótipo genérico, com muitos textos explicativos, caixas aninhadas e informações repetidas (como marcadores `· v1` / `v12` espalhados pela interface) que deixavam a tela confusa. Enxuguei os textos, removi as versões soltas da interface e ampliei a tabela com cabeçalhos curtos para caber sem corte horizontal.
+- **Ausência da versão para impressão após gravar:** a IA não havia incluído a saída de impressão que existe no fluxo original do ERP; adicionei a **Versão para impressão / PDF** abrindo logo após gravar e acessível pelo botão `Imprimir`.
+- **Falta de trava obrigatória antes de salvar:** inicialmente o protótipo permitia clicar em salvar sem aceitar as sugestões da IA; incluí o bloqueio explícito de gravação enquanto houver itens pendentes de aprovação.
+- **Gestão da lista, página inicial e filtros:** adicionei a lixeira com confirmação e `Desfazer`, uma página de início acolhedora com saudação pelo horário e ampliei os filtros tanto manuais (`+ Filtro`) quanto pela IA.
+- **Padronização do código:** converti o projeto inteiro para React + JavaScript puro com nomes de funções e variáveis em português e sem comentários desnecessários.
