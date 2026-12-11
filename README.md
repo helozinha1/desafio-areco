@@ -100,10 +100,10 @@ src/
 
 ## 6. O que eu faria com mais tempo
 
-- **Integração com back-end real e banco de metadados:** conectar as 4 ferramentas a um Dicionário de Dados real com políticas RBAC por grupo e usuário.
-- **Exportação em Excel e agendamento por e-mail:** trazer para a barra de impressão o envio recorrente e exportação em planilha presentes no fluxo original do ERP.
-- **Joins multi-módulo guiados:** permitir cruzar campos de Comercial, Estoque e Fiscal sem expor SQL cru ao usuário.
-- **Solicitação de acesso integrada:** quando um Analista tiver um campo restrito bloqueado, oferecer um botão *"Solicitar liberação ao Gestor"* com trilha na auditoria.
+- **Finalizar as funções de edição e gestão dos relatórios:** completar as ações manuais que ficaram de fora do protótipo, como editar o nome e a descrição de relatórios já salvos, editar filtros já aplicados (sem precisar remover e criar de novo), reordenar e renomear colunas manualmente, além de duplicar relatórios e personalizar melhor a ordenação e o layout de impressão.
+- **Exportação em Excel/CSV e agendamento:** além da versão para impressão/PDF, finalizar a exportação em planilha e o envio agendado por e-mail presentes no fluxo do ERP.
+- **Persistência e integração com back-end real:** salvar os relatórios, alterações e trilha de auditoria em banco de dados real, conectando as 4 ferramentas a um Dicionário de Dados e permissões reais por grupo e usuário.
+- **Evolução do Assistente com IA real e solicitação de acesso:** ligar um modelo de linguagem real por trás das mesmas 4 funções seguras para entender pedidos mais livres e incluir um fluxo direto de *"Solicitar liberação ao Gestor"* quando um campo restrito for bloqueado.
 
 ---
 
